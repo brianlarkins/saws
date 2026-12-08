@@ -7,16 +7,48 @@ steal claims, ICPP'21). Current research: **LAWS**, locality-aware work stealing
 on top of SAWS, developed on the **`laws`** branch (created from `master` on
 2026-11-18).
 
-The design lives in `~/research/docs/laws-design` (see its `CLAUDE.md`, and
-`laws-directions.pdf` for the full plan). This file tracks code and progress.
+The design lives in `<docs>/laws-design` (see its `CLAUDE.md`, and
+`laws-directions.pdf` for the full plan; `<docs>` and other names are explained below). This file tracks code and progress.
 Keep both current; either folder should be a valid starting point.
 Since draft v0.7 the design doc has numbered definitions, each followed by its motivation, for every
 term, symbol, and policy name used here (occupancy, ρ, peeks, lp<p>, laws<p>, the pk and e suffixes, …),
 and a notation table after its contents. Use those names, and add a definition there for any new policy variant.
 
-Related: `~/research/docs/saws` (ICPP'21 paper), `~/research/saws-gpu` (GPU SAWS;
+Related: `<docs>/saws` (ICPP'21 paper), `saws-gpu` (GPU SAWS, PI's `~/research/saws-gpu`;
 Thrust B there is the GPU counterpart of LAWS).
-`~/research` is a symlink to `~/Dropbox/research`.
+
+## People, paths, and asking for help (PI, 2026-12-08)
+- **Two people use Claude on this project:** Brian Larkins (**the PI**) and **Remy**, an undergraduate student. Both work in this repo
+  and in the design docs. If it isn't clear whose session this is, ask (`git config user.name` is a hint). Write "the PI" or "Remy",
+  not "the user", in notes that both will read.
+- **Decisions.** Decisions marked "PI, <date>" bind every session, Remy's included. Implementation choices are fine in either session.
+  A change to an approved design, the experiment plan, the reference set, or a conclusion in the design doc goes to the PI first:
+  add it to the design doc's "Questions for you" list (say who raised it), or tell Remy to raise it.
+- **Paths differ per person.** These files name locations relative to two repositories, not anyone's home directory:
+
+  | name | what | remote | PI's checkout |
+  |---|---|---|---|
+  | `<saws>` | this repo: libtc, apps, run scripts, project state | `git@github.com:brianlarkins/saws.git`, branch `laws` | `~/research/saws` |
+  | `<docs>` | docs repo; the LAWS design is `<docs>/laws-design` | `git@github.com:brianlarkins/docs.git` (private), branch `laws` | `~/research/docs` |
+  | `$E0_ROOT` | per-person tree on lotus: sources, builds, jobs, results | none | `/home/brian/laws` |
+
+  On the PI's Mac `~/research` is a symlink into Dropbox. Older entries below say `~/research/...` or `~/laws/...`: read them as
+  `<saws>`, `<docs>`, or that person's `$E0_ROOT`. Find the sibling repo next to this one, or ask where it is; don't create `~/research`.
+  `~/research/saws-gpu` (GPU SAWS) and `<docs>/saws` (the ICPP'21 paper) may exist only on the PI's machine.
+- **Lotus is per person.** `ssh lotus` is an ssh alias; each person logs in with their own account. The run scripts default to
+  `E0_ROOT=$HOME/laws`, so builds, jobs, and results never collide. Don't write into the other person's `$E0_ROOT`. The PI's results
+  can be read by full path, `/home/brian/laws/results/<suite>/` (the home directory itself can't be listed). The site's default
+  `openshmem` module is SOS-xpmem for every account, and `runs/e0/env.sh` loads it explicitly. When you log jobs below, give the
+  account (e.g. "jobs 29182–29184, brian"), because their results live under that account's `$E0_ROOT`.
+- **This repo is public on GitHub** (the docs repo is private). Keep anything that shouldn't be public, such as unpublished drafts
+  or other people's details, in `<docs>`.
+- **Shared files.** Both people edit `laws-directions.tex`, both CLAUDE.md files, `gen.sh`, and libtc. Pull before starting. Date
+  status entries and say whose they are. Keep in-flight work (running jobs, uncommitted code, side builds) listed here, so the other
+  session doesn't redo or clobber it.
+- **Ask for what you need.** If clean progress needs a tool, access, data, or a decision you don't have, tell whoever you're working
+  with (the PI or Remy) exactly what is missing, and don't work around it. Examples: a clone of the other repo, a lotus account or ssh
+  alias, GitHub access, the other person's results, a TeX install, or a choice only the PI can make. Never fill a gap with numbers from
+  memory or a guess: quoted results come from runs.
 
 ## Branches
 - `laws` — active work, pushed to `origin/laws`.
@@ -89,7 +121,7 @@ Done (committed on `laws`):
 
 Workflow:
 ```
-rsync -a --delete --exclude .DS_Store ~/research/saws/ lotus:laws/src/      # from the Mac
+rsync -a --delete --exclude .DS_Store <saws>/ lotus:laws/src/      # from your machine; lotus:laws = your $E0_ROOT
 ssh lotus 'cd ~/laws/src && bash runs/e0/build.sh xpmem && bash runs/e0/build.sh main'
 ssh lotus 'cd ~/laws/src && bash runs/e0/gen.sh <smoke|small|scale> [nodes...]'  # → ~/laws/jobs/<suite>/
 ssh lotus 'for f in ~/laws/jobs/<suite>/*.sh; do sbatch $f; done'
@@ -383,15 +415,29 @@ non-blocking. No ρ-sweep suite exists in `gen.sh` yet. Before new suites: rebui
 committed `laws` branch (they still hold E2p state), or keep using `build-xpmem-e3b` (= the E3 commit).
 Small follow-ups: the bitmap over SDC as an ablation, and a calibrated busy-wait for sub-ms BPC tasks.
 
+**PI decisions on question 8 (2026-12-08): go with the recommendations.** (b) first: a new door policy **near-fallback** (`nfb`,
+`GTC_LAWS_DOORS=near-fallback`): near-first target choice, but a node-mate picked by its near bit is claimed near door then far door
+(`LAWS_DOOR_BOTH`, as any does). New counters `fallback ok/tasks` (far claims that followed a near miss on the same target, in one claim;
+end of the `laws2` line; parse.py `fb_ok`, `fb_tasks`). (a) ρ-sweep variants chosen from e3n: one if nfb serves UTS and BPC, else
+laws90ep256-nf (UTS) + laws50ep256-any (BPC). (c) k = 256 stays. (d) far publish stays non-blocking. Uncommitted code:
+`tc.h`, `init.c`, `laws.c` (`gtc_laws_doors_name`, nfb case), `laws_shrb.{c,h}`, `collection-laws.c`, `common.c`, `gen.sh`
+(`-nfb`, suite e3n, optional 4th combos field = input-label filter), `validate.sh` (nfb in the door loops; exits non-zero on any
+failure), `parse.py`.
+- Build (account brian): `lotus:~/laws/src-e3c` → `~/laws/build-xpmem-e3c` (rev `21fbe1893d-dirty`), `E0_BUILD_SUFFIX=-e3c`.
+- Validation job 29182 (1 node, nfb added): **159/159 pass**. **e3n** (account brian; jobs 29183/29184, 16/32 nodes, 3 reps, afterok on 29182): reference set ×
+  {H laws50ep256, H laws90ep256, L r50 × {laws50/90ep256-nf, laws50ep256-any, laws50/90ep256-nfb}}; BPC fine also L laws50ep16-nf-r50
+  and laws50ep1-nf-r50 (stale-bit dose response: if k = 1 recovers nf's BPC loss, stale B_near bits are the cause).
+
 ## Conventions
 - Add experimental results to the design doc
-  (`~/research/docs/laws-design/laws-directions.tex`) as they become meaningful, with
+  (`<docs>/laws-design/laws-directions.tex`) as they become meaningful, with
   job IDs, inputs, and limits. Rebuild the PDF and check the renders.
 - Don't commit or push unless asked. Commits and PRs carry **no Claude attribution** (no
-  co-author or session trailers). This is set in `.claude/settings.json` here and globally.
+  co-author or session trailers). This is set in `.claude/settings.json` here (tracked, so it applies to every
+  session) and in the PI's global settings.
   Don't touch `locality_alt` or lotus `~/saws`.
 - Terminology (PI, 2026-11-19): **initiator** and **target**, not thief and victim, in code comments,
   notes, and docs, to match one-sided communication. "Steal" stays. See Def. 2 of the design doc.
 - When quoting measurements, give their source (probe, job, or results file) and limits.
-- `-Werror` is on (`tc.mk`). Build on lotus; the Mac has no OpenSHMEM, so the
-  clangd diagnostics about a missing `shmem.h` are expected.
+- `-Werror` is on (`tc.mk`). Build on lotus; local machines have no OpenSHMEM, so editor
+  diagnostics about a missing `shmem.h` are expected.
