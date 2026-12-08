@@ -84,7 +84,8 @@ Thrust B there is the GPU counterpart of LAWS).
   node-mates via `shmem_ptr`), each on its own cache lines. Ring `tail ≤ fsplit ≤ split`. Owner ops: release (far share
   max(1,⌈ρr⌉)), near reacquire (CPU only), collapse + SAWS far reacquire, refill, re-split, maintenance check (every
   `GTC_LAWS_POLL` progress calls while a door is live). Ring is 2× the request when ρ < 1. ρ = 1 never touches the near door.
-  `GTC_LAWS_CHECK=1` verifies invariants at every owner op (tests only). Door-aware selection: `gtc_laws_select_doors` in
+  `GTC_LAWS_CHECK=1` verifies invariants at every owner op (tests only). **Near-bit refresh** (since commit `0ead7e4`, default on):
+  `gtc_progress_laws` calls `laws_shrb_near_refresh` while the owner's near bit is set, clearing it as soon as the near door is drained. Door-aware selection: `gtc_laws_select_doors` in
   `laws.c`; bitmaps word [0] = B_far (= SAWS's bit, the word other nodes read), word [1] = B_near.
 - Apps: `examples/uts` (`-Q B|H|L`), `examples/bpc` (`-B|-H|-L`), `examples/madness`
   (`-B|-H|-L`); tests `tests/test-tasktree{,-twotc}` (`-B|-H|-L`). B = SDC, H = SAWS, L = two-door.
@@ -432,6 +433,37 @@ failure), `parse.py`.
 - Validation job 29182 (1 node, nfb added): **159/159 pass**. **e3n** (account brian; jobs 29183/29184, 16/32 nodes, 3 reps, afterok on 29182): reference set ×
   {H laws50ep256, H laws90ep256, L r50 × {laws50/90ep256-nf, laws50ep256-any, laws50/90ep256-nfb}}; BPC fine also L laws50ep16-nf-r50
   and laws50ep1-nf-r50 (stale-bit dose response: if k = 1 recovers nf's BPC loss, stale B_near bits are the cause).
+
+**Near-bit refresh (PI, 2026-12-08) — a reversible change; undo it if it makes things much worse.** Code commit `0ead7e4`: at every
+progress call while its near bit is set, the owner loads its own `near_sv` and clears B_near if nothing is left to claim (counter
+`fresh ... clears` at the end of the `laws2` line; parse.py `fresh`, `fresh_clears`). Refill and re-split stay on the k-call check.
+Why: e3n at 16 nodes, BPC fine, laws50ep256-nf ρ=0.5: k=256 +1.0% vs SAWS, k=16 +1.6%, **k=1 −4.5%** (idle 18.3 → 13.6%, empty-near-door
+peeks per PE 4174 → 2333); stale near bits delay near-first initiators from reaching the producer's far door. Design doc Def. near-bit refresh.
+- Switch: `GTC_LAWS_NEAR_FRESH` (default 1); gen.sh policy option `-nofresh` (or `-fresh`). Every two-door run through e3n had it off.
+- **How to undo:** quick — set `cfg->laws_near_fresh = 0` in `libtc/init.c` (keeps the switch); full — revert the `libtc/` changes of
+  `0ead7e4` (that commit also adds the e3r suite and `-nofresh` to gen.sh, which should stay). Decide from e3r: compare `<v>-r50` with
+  `<v>-r50-nofresh` for laws90ep256-nf and laws50ep256-nf on all five inputs; T1WL shows the per-task cost.
+- Lotus (account brian): `~/laws/src` and `~/laws/build-xpmem` are now commit `0ead7e4` (clean rev `0ead7e4d63`; the E2p state there is
+  gone). `build-xpmem-e3c` = near-fallback without the refresh (e3n). Validation of the refresh: job 29185 (1 node): **162/162 pass**.
+
+**e3n complete** (account brian; jobs 29183/29184, 16/32 nodes, 3 reps, 138 runs, all exit 0 and pass checks; design doc §7.8, table 24;
+raw `/home/brian/laws/results/e3n/`). Spreads ≤ 0.4% T3WL, ≤ 2.9% T3XXL, ≤ 1.7% BPC fine at 768, 11% at 1536.
+- UTS: nfb within 0.7 pts of nf everywhere (fallback fires 240–3,950×/PE at no visible cost). vs the faster SAWS: laws90 nf/nfb T3XXL −3.2..−3.9%
+  (768), −8.4..−9.1% (1536); T3WL −0.7..−0.8%, −2.6..−2.7%.
+- BPC fine vs the faster SAWS (laws50 at 768, laws90 at 1536; SAWS laws50 at 1536 is slow in every allocation since e3s, 1.69 vs 1.47 s):
+  laws90 nf +20.2/+11.8% → nfb +7.0/+0.1%; laws50 nf +1.0/+6.6% → nfb +1.7/−0.2%; laws50 any −1.6/−4.6%. nfb does not serve both types.
+- Stale-bit test (laws50 nf): k = 256/16/1 → +1.0/+1.6/**−4.5%** (768), +6.6/+4.3/**−5.2%** (1536); reps don't overlap at 768. → near-bit refresh.
+
+**e3r = ρ sweep running** (account brian; jobs **29186** (16 nodes) and **29187** (32 nodes), submitted 2026-12-08 ~15:10, about 2.5 h each,
+run one after the other; build `~/laws/build-xpmem` = `0ead7e4`, refresh on unless `-nofresh`; raw `/home/brian/laws/results/e3r/`).
+198 runs per node count: steal-bound inputs × {H laws50ep256, H laws90ep256, L laws50/90ep256-r100, L {laws90ep256-nf, laws50ep256-any,
+laws50ep256-nf} × r25/r50/r75, L laws90/laws50ep256-nf-r50-nofresh, L laws90ep256-nf-r50-norf-nors}; controls (T1WL, BPC d500) × the
+baselines, r100, each variant at r50, and the two -nofresh runs.
+**Next (whoever picks this up):** check `ssh lotus 'sacct -u brian -j 29186,29187 -X -o JobName,State,Elapsed'`; parse
+(`rsync -a lotus:/home/brian/laws/results/e3r/ <dir>/ && python3 runs/e0/parse.py <dir> --csv <csv>`); write the ρ sweep up in §7.8
+(ρ curve per variant and input against SAWS and ρ = 1; refresh on vs `-nofresh`, especially T1WL for its per-task cost; the refill/re-split
+ablation); **decide whether to keep the near-bit refresh** (undo steps above if it makes things much worse); then pick the E3 configuration(s)
+for E5 and revise E5's configuration list (E4 is deferred, so "LAWS adaptive" is out) and ask the PI.
 
 ## Conventions
 - Add experimental results to the design doc
