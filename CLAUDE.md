@@ -42,16 +42,21 @@ Thrust B there is the GPU counterpart of LAWS).
   account (e.g. "jobs 29182–29184, brian"), because their results live under that account's `$E0_ROOT`.
 - **This repo is public on GitHub** (the docs repo is private). Keep anything that shouldn't be public, such as unpublished drafts
   or other people's details, in `<docs>`.
-- **Shared files.** Both people edit `laws-directions.tex`, both CLAUDE.md files, `gen.sh`, and libtc. Pull before starting. Date
-  status entries and say whose they are. Keep in-flight work (running jobs, uncommitted code, side builds) listed here, so the other
-  session doesn't redo or clobber it.
+- **One branch, coordinated by people (PI, 2026-12-08).** The PI and Remy both commit straight to `laws`, in this repo and in
+  `<docs>`. They coordinate between themselves to avoid conflicts over lotus nodes and over edits. A session's part:
+  - Pull (`git pull --rebase`) before starting work and again before pushing, and push small commits soon after making them.
+  - If a pull conflicts with the other person's work, stop and say so; don't resolve their changes on your own. The one
+    exception is the design PDF: rebuild it from the merged `.tex`.
+  - Before submitting multi-node jobs, check `squeue` for the other person's jobs and say if yours would compete with theirs.
+  - Date status entries and say whose they are. Keep in-flight work (running jobs, uncommitted code, side builds) listed here,
+    so the other session doesn't redo or clobber it.
 - **Ask for what you need.** If clean progress needs a tool, access, data, or a decision you don't have, tell whoever you're working
   with (the PI or Remy) exactly what is missing, and don't work around it. Examples: a clone of the other repo, a lotus account or ssh
   alias, GitHub access, the other person's results, a TeX install, or a choice only the PI can make. Never fill a gap with numbers from
   memory or a guess: quoted results come from runs.
 
 ## Branches
-- `laws` — active work, pushed to `origin/laws`.
+- `laws` — active work, pushed to `origin/laws`. The PI and Remy both commit straight to it (PI, 2026-12-08).
 - `locality_alt`, `origin/locality` — 2024 student prototype (SDC-based, node-root
   byte flags, first-fit target). Reference only; see table 1 of the design PDF.
 - `gpu_saws`, `old-collectives` — unrelated or older.
