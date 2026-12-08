@@ -50,6 +50,8 @@ enum laws_ct_e {
   LCNearOk, LCNearFail, LCNearTasks, LCNearPeekMiss, LCNearTsc,   // near claims (initiator side)
   LCFarMateOk, LCFarMateFail, LCFarMateTasks,   // far-door claims on node-mates
   LCFarRemOk, LCFarRemFail, LCFarRemTasks,      // far-door claims on other nodes
+  LCFallbackOk, LCFallbackTasks,                // far-door claims that followed a near miss on the same target
+                                                // in one claim (door policies any, near-fallback)
   LCHwm,                                        // ring high-water mark (slots in use), max over PEs
   LAWS_NCT
 };

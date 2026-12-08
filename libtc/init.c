@@ -240,7 +240,7 @@ void gtc_ldbal_cfg_set(gtc_t gtc, gtc_ldbal_cfg_t *cfg) {
   assert(cfg->laws_poll >= 1);
   assert(cfg->laws_near_pct >= 0 && cfg->laws_near_pct <= 100);
   assert(cfg->laws_rho_pm >= 1 && cfg->laws_rho_pm <= 1000);
-  assert(cfg->laws_doors >= LAWS_DOORS_NEAR_FIRST && cfg->laws_doors <= LAWS_DOORS_ANY);
+  assert(cfg->laws_doors >= LAWS_DOORS_NEAR_FIRST && cfg->laws_doors <= LAWS_DOORS_NEAR_FALLBACK);
 
   tc->ldbal_cfg = *cfg;
 }
@@ -300,7 +300,8 @@ void gtc_ldbal_cfg_init(gtc_ldbal_cfg_t *cfg) {
  *   GTC_LAWS_EAGER    0|1: laws owner also clears its bit as soon as it runs dry
  * Two-door queue (GtcQueueLAWS, design doc section 4.3):
  *   GTC_LAWS_RHO      export fraction rho, 0 < rho <= 1 (1 = SAWS); kept in thousandths
- *   GTC_LAWS_DOORS    near-first | near-only | any: which doors a laws node step may use
+ *   GTC_LAWS_DOORS    near-first | near-only | any | near-fallback: which doors a laws node step
+ *                     may use (near-fallback: near-first, and a near miss tries the same target's far door)
  *   GTC_LAWS_REFILL   0|1: near refill
  *   GTC_LAWS_RESPLIT  0|1: re-split
  * Unknown or out-of-range values abort, so a typo cannot silently run the default.
@@ -381,8 +382,9 @@ void gtc_ldbal_cfg_env(gtc_ldbal_cfg_t *cfg) {
     if      (!strcmp(ld, "near-first")) cfg->laws_doors = LAWS_DOORS_NEAR_FIRST;
     else if (!strcmp(ld, "near-only"))  cfg->laws_doors = LAWS_DOORS_NEAR_ONLY;
     else if (!strcmp(ld, "any"))        cfg->laws_doors = LAWS_DOORS_ANY;
+    else if (!strcmp(ld, "near-fallback")) cfg->laws_doors = LAWS_DOORS_NEAR_FALLBACK;
     else {
-      fprintf(stderr, "GTC_LAWS_DOORS=%s: expected near-first, near-only, or any\n", ld);
+      fprintf(stderr, "GTC_LAWS_DOORS=%s: expected near-first, near-only, any, or near-fallback\n", ld);
       abort();
     }
   }

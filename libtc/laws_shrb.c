@@ -991,8 +991,14 @@ int laws_shrb_claim(laws_shrb_t *myrb, int proc, int doors, void *e) {
       return got;
   }
   if (doors & LAWS_DOOR_FAR) {
+    int after_miss = myrb->last_doors & LAWS_DOOR_NEAR;
     myrb->last_doors |= LAWS_DOOR_FAR;
-    return far_claim(myrb, proc, vrb, e);
+    got = far_claim(myrb, proc, vrb, e);
+    if (got > 0 && after_miss) {
+      myrb->ct[LCFallbackOk]++;
+      myrb->ct[LCFallbackTasks] += got;
+    }
+    return got;
   }
   return 0;
 }

@@ -294,8 +294,7 @@ void gtc_print_config(gtc_t gtc) {
     if (tc->qtype == GtcQueueLAWS)
       idx += snprintf(msg+idx, size-idx, ", rho %.3f, doors %s, refill %d, re-split %d",
                       tc->ldbal_cfg.laws_rho_pm / 1000.0,
-                      tc->ldbal_cfg.laws_doors == LAWS_DOORS_ANY ? "any" :
-                      tc->ldbal_cfg.laws_doors == LAWS_DOORS_NEAR_ONLY ? "near-only" : "near-first",
+                      gtc_laws_doors_name(tc->ldbal_cfg.laws_doors),
                       tc->ldbal_cfg.laws_refill, tc->ldbal_cfg.laws_resplit);
 
     if (tc->ldbal_cfg.target_selection == TARGET_LOCAL_PROB)

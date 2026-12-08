@@ -336,14 +336,13 @@ void gtc_print_gstats_laws(gtc_t gtc) {
   // two-door counters: per door claims, owner operations, the realized export share
   {
     double near_us = ls[LCNearOk] ? (ls[LCNearTsc] / _c->tsc_cpu_hz) / ls[LCNearOk] : 0.0;  // tsc_cpu_hz is MHz
-    const char *doors = tc->ldbal_cfg.laws_doors == LAWS_DOORS_ANY ? "any"
-                      : tc->ldbal_cfg.laws_doors == LAWS_DOORS_NEAR_ONLY ? "near-only" : "near-first";
+    const char *doors = gtc_laws_doors_name(tc->ldbal_cfg.laws_doors);
     if (rb->far_sync) eprintf("        : laws2 far sync on (shmem_quiet after each far publish)\n");
     eprintf("        : laws2 rho %.3f doors %s refill %d resplit %d near %s | release %lu far %lu near %lu"
             " | refill %lu tasks %lu skip space %lu epoch %lu | resplit %lu tasks %lu | collapse %lu"
             " | reacq near %lu tasks %lu far %lu tasks %lu | maint %lu waited %lu"
             " | near ok %lu tasks %lu fail %lu peekmiss %lu avg %.3f us | farmate ok %lu tasks %lu fail %lu"
-            " | farrem ok %lu tasks %lu fail %lu | hwm %lu of %d\n",
+            " | farrem ok %lu tasks %lu fail %lu | hwm %lu of %d | fallback ok %lu tasks %lu\n",
         rb->rho_pm / 1000.0, doors, rb->refill, rb->resplit, rb->near_on ? "on" : "off",
         ls[LCRelease], ls[LCRelFar], ls[LCRelNear],
         ls[LCRefill], ls[LCRefillTasks], ls[LCRefillSpace], ls[LCRefillEpoch],
@@ -353,7 +352,7 @@ void gtc_print_gstats_laws(gtc_t gtc) {
         ls[LCNearOk], ls[LCNearTasks], ls[LCNearFail], ls[LCNearPeekMiss], near_us,
         ls[LCFarMateOk], ls[LCFarMateTasks], ls[LCFarMateFail],
         ls[LCFarRemOk], ls[LCFarRemTasks], ls[LCFarRemFail],
-        lm[LCHwm], rb->max_size);
+        lm[LCHwm], rb->max_size, ls[LCFallbackOk], ls[LCFallbackTasks]);
   }
 
   eprintf("&&&  %6.2f %6.2f ", tsum[T_POP]/n, tsum[T_REACQ]/n);

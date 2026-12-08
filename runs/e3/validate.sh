@@ -8,11 +8,11 @@
 # their output in $out/<n>.log.
 #   1. test-laws-shrb (scripted unit test + randomized stress, exactly-once check per task id):
 #      rho {0.25, 0.5, 0.75} x refill/re-split {11, 00, 10, 01} under random targets, and the same
-#      x door policy {near-first, near-only, any} under laws (eager, near share 50); rho = 1 once.
+#      x door policy {near-first, near-only, any, near-fallback} under laws (eager, near share 50); rho = 1 once.
 #      Each setting runs twice: every PE creating tasks, and only every 12th PE creating them (so
 #      the rest contend for a few owners' doors).
 #   2. tree tests (-L) and test-laws -L under random, lp50pk, laws50e x rho {0.25, 0.5, 0.75, 1},
-#      and the three door policies at rho 0.5.
+#      and the other door policies at rho 0.5.
 set -u
 here=${SLURM_SUBMIT_DIR:-$(cd "$(dirname "$0")/../.." && pwd)}/runs/e0   # sbatch runs a copy of this script; submit from the source tree
 set +u
@@ -61,7 +61,7 @@ for rho in $rhos; do
     rf=${rr:0:1} rs=${rr:1:1}
     for st in "$stress" "$stress_c"; do
       run "stress random" "GTC_TARGET=random GTC_LAWS_RHO=$rho GTC_LAWS_REFILL=$rf GTC_LAWS_RESPLIT=$rs GTC_LAWS_POLL=1" $st
-      for d in near-first near-only any; do
+      for d in near-first near-only any near-fallback; do
         run "stress laws50e" "$laws50e GTC_LAWS_DOORS=$d GTC_LAWS_RHO=$rho GTC_LAWS_REFILL=$rf GTC_LAWS_RESPLIT=$rs GTC_LAWS_POLL=1" $st
       done
     done
@@ -83,7 +83,7 @@ for rho in $rhos 1; do
   done
   run "test-laws -L"         "GTC_LAWS_RHO=$rho" $bin/tests/test-laws -L
 done
-for d in near-only any; do
+for d in near-only any near-fallback; do
   run "tasktree -L laws50e" "$laws50e GTC_LAWS_DOORS=$d GTC_LAWS_RHO=0.5" $bin/tests/test-tasktree -L
   run "test-laws -L"        "GTC_LAWS_DOORS=$d GTC_LAWS_RHO=0.5" $bin/tests/test-laws -L
 done
@@ -92,3 +92,4 @@ run "tasktree -H laws50e" "$laws50e" $bin/tests/test-tasktree -H
 run "test-laws (SAWS)"    "" $bin/tests/test-laws
 
 echo "# done $(date -Is): $n runs, $fails failed"
+[ $fails -eq 0 ]   # non-zero exit on any failure, so dependent jobs (afterok) do not start

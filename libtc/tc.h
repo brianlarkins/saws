@@ -185,7 +185,9 @@ typedef struct {
 } gtc_ldbal_cfg_t;
 
 /* door policies of the two-door queue (design doc Def. door policies) */
-enum laws_doors_e { LAWS_DOORS_NEAR_FIRST = 0, LAWS_DOORS_NEAR_ONLY, LAWS_DOORS_ANY };
+enum laws_doors_e { LAWS_DOORS_NEAR_FIRST = 0, LAWS_DOORS_NEAR_ONLY, LAWS_DOORS_ANY,
+                    LAWS_DOORS_NEAR_FALLBACK };   /* near-first; after a near miss, the same target's far door */
+const char *gtc_laws_doors_name(int doors);
 /* doors a claim on the two-door queue may use (tc->laws_door) */
 #define LAWS_DOOR_NEAR 1
 #define LAWS_DOOR_FAR  2

@@ -104,6 +104,18 @@ void gtc_laws_set_near_bit(tc_t *tc, int have_work) {
 
 
 
+/** door policy names, as GTC_LAWS_DOORS takes them */
+const char *gtc_laws_doors_name(int doors) {
+  switch (doors) {
+    case LAWS_DOORS_NEAR_ONLY:     return "near-only";
+    case LAWS_DOORS_ANY:           return "any";
+    case LAWS_DOORS_NEAR_FALLBACK: return "near-fallback";
+    default:                       return "near-first";
+  }
+}
+
+
+
 /** a uniformly random set bit of a nonzero word */
 static int random_set_bit(uint64_t bits) {
   int k = rand() % __builtin_popcountll(bits);
@@ -194,6 +206,9 @@ far:
  *               (its far door, a NIC claim); else off-node
  *   near-only:  a node-mate whose near bit is set; else off-node
  *   any:        a node-mate with either bit set, near door then far door (the single-bit design)
+ *   near-fallback: as near-first, but a node-mate picked by its near bit is claimed near door then
+ *               far door, as any does: a near miss (a drained near door, a stale B_near bit) tries
+ *               the same target's far door at once instead of moving on (E3.4, question 8b)
  * Off-node steps read other nodes' B_far (word 0) and claim far doors.  Sets tc->laws_door.
  */
 static int gtc_laws_select_doors(tc_t *tc, gtc_vs_state_t *state) {
@@ -225,6 +240,16 @@ static int gtc_laws_select_doors(tc_t *tc, gtc_vs_state_t *state) {
       if (bn) {
         tc->laws_door = LAWS_DOOR_NEAR;
         return L->node_pes[random_set_bit(bn)];
+      }
+      break;
+    case LAWS_DOORS_NEAR_FALLBACK:
+      if (bn) {
+        tc->laws_door = LAWS_DOOR_BOTH;
+        return L->node_pes[random_set_bit(bn)];
+      }
+      if (bf) {
+        tc->laws_door = LAWS_DOOR_FAR;
+        return L->node_pes[random_set_bit(bf)];
       }
       break;
     default: // LAWS_DOORS_NEAR_FIRST

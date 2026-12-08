@@ -34,6 +34,7 @@ PATTERNS = {
                     r" \| reacq near (\d+) tasks (\d+) far (\d+) tasks (\d+) \| maint (\d+) waited (\d+)"
                     r" \| near ok (\d+) tasks (\d+) fail (\d+) peekmiss (\d+) avg ([\d.]+) us \| farmate ok (\d+) tasks (\d+) fail (\d+)"
                     r" \| farrem ok (\d+) tasks (\d+) fail (\d+) \| hwm (\d+) of (\d+)"),
+    "laws2_fb":    r"\| hwm \d+ of \d+ \| fallback ok (\d+) tasks (\d+)",   # e3n and later
     # queue gstats (both queues print these lines)
     "release":     r": release +([\d.]+)/ *\d+/ *\d+ time .*? per +([\d.]+)us",
     "reacquire":   r": reacquire +([\d.]+)/ *\d+/ *\d+ time .*? per +([\d.]+)ms",
@@ -61,7 +62,7 @@ FIELDS = ["file", "suite", "input", "variant", "policy", "queue", "npes", "nodes
           "refills", "refill_tasks", "refill_skip_space", "refill_skip_epoch", "resplits", "resplit_tasks", "collapses",
           "reacq_near", "reacq_near_tasks", "reacq_far", "reacq_far_tasks", "maint", "waited",
           "nd_ok", "nd_tasks", "nd_fail", "nd_peekmiss", "nd_us", "fm_ok", "fm_tasks", "fm_fail", "fr_ok", "fr_tasks", "fr_fail",
-          "hwm", "ring",
+          "hwm", "ring", "fb_ok", "fb_tasks",
           "libtc_rev", "shmem_prefix", "shared_team", "shmem_ptr",
           "check"]
 
@@ -111,6 +112,8 @@ def parse_file(path):
          row["reacq_far"], row["reacq_far_tasks"], row["maint"], row["waited"], row["nd_ok"], row["nd_tasks"],
          row["nd_fail"], row["nd_peekmiss"], row["nd_us"], row["fm_ok"], row["fm_tasks"], row["fm_fail"],
          row["fr_ok"], row["fr_tasks"], row["fr_fail"], row["hwm"], row["ring"]) = g["laws2"].groups()
+    if g["laws2_fb"]:
+        row["fb_ok"], row["fb_tasks"] = g["laws2_fb"].groups()
     row.setdefault("policy", "random")   # runs before E1 had no policy dimension
     if g["fails_un"]:
         row["fails_un"] = g["fails_un"].group(1)
