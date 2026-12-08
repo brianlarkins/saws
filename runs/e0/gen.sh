@@ -45,6 +45,11 @@
 #           laws50ep256 and laws90ep256, next to e3s's best variants (nf for UTS, laws50 any for BPC)
 #           and SAWS; on BPC fine also near-first at k = 16 and k = 1 (do stale near bits explain
 #           near-first's loss there?).
+#   e3r   : 3 reps, 16 and 32 nodes, E3.4 step 2, the rho sweep (question 8a), with the near-bit refresh (PI,
+#           2026-12-08; on by default).  Steal-bound inputs: SAWS laws50ep256 and laws90ep256; L at rho 1 for
+#           each near share; laws90ep256-nf (UTS), laws50ep256-any and laws50ep256-nf (BPC) at rho 0.25/0.5/0.75;
+#           the refresh off (-nofresh) for both nf variants at rho 0.5; refill and re-split off for laws90 nf.
+#           Controls (T1WL, BPC d500): the baselines, rho 1, each variant at rho 0.5, and the refresh off.
 #
 # Target policies (set through the environment; see gtc_ldbal_cfg_env):
 #   random  GTC_TARGET=random          lpNN     GTC_TARGET=local-prob GTC_LOCAL_PCT=NN
@@ -61,6 +66,7 @@
 #   -rNN               GTC_LAWS_RHO=NN/100 (r100 = SAWS's split)
 #   -norf | -nors      GTC_LAWS_REFILL=0 | GTC_LAWS_RESPLIT=0
 #   -fs                GTC_LAWS_FAR_SYNC=1 (experiment: shmem_quiet after each far publish)
+#   -nofresh | -fresh  GTC_LAWS_NEAR_FRESH=0 | 1 (near-bit refresh; the library default is 1 since 2026-12-08)
 #   e.g. laws50e-nf-r50, random-r100, laws90e-any-r50-norf-nors
 #
 # Every run gets a per-step time limit (srun --time, minutes; E0_STEP_MIN,
@@ -72,7 +78,7 @@
 # Output: $E0_ROOT/results/<suite>/<input>.<variant>.<queue>.<npes>.<rep>.out
 set -euo pipefail
 
-suite=${1:?usage: gen.sh <smoke|small|scale|e0b|e1|e2|e2c|e2p|e3a|e3p|e3f|e3s|e3n> [nodes ...]}; shift
+suite=${1:?usage: gen.sh <smoke|small|scale|e0b|e1|e2|e2c|e2p|e3a|e3p|e3f|e3s|e3n|e3r> [nodes ...]}; shift
 E0_ROOT=${E0_ROOT:-$HOME/laws}
 here=$(cd "$(dirname "$0")" && pwd)
 ppn=48
@@ -102,6 +108,7 @@ case $suite in
   e3f)   reps=3; default_nodes="1" ;;
   e3s)   reps=2; default_nodes="16 32" ;;
   e3n)   reps=3; default_nodes="16 32" ;;
+  e3r)   reps=3; default_nodes="16 32" ;;
   *) echo "unknown suite $suite" >&2; exit 1 ;;
 esac
 nodes=${*:-$default_nodes}
@@ -138,6 +145,13 @@ inputs() {
       echo "bpc-fine|examples/bpc/bpc|-d 2000 -n 1024 -p 0.1 -c 0.5 -b"
       if (( n <= 16 )); then echo "bpc-c01|examples/bpc/bpc|-d 500 -n 8192 -p 0.1 -c 0.1 -b"; fi
       ;;
+    e3r)
+      echo "uts-T3XXL|examples/uts/uts-scioto|$T3XXL"
+      echo "uts-T3WL|examples/uts/uts-scioto|$T3WL"
+      echo "bpc-fine|examples/bpc/bpc|-d 2000 -n 1024 -p 0.1 -c 0.5 -b"
+      echo "uts-T1WL|examples/uts/uts-scioto|$T1WL"
+      echo "bpc-d500|examples/bpc/bpc|-d 500 -n 8192 -b"
+      ;;
     e3a|e3f)
       echo "uts-T3XXL|examples/uts/uts-scioto|$T3XXL"
       echo "bpc-fine|examples/bpc/bpc|-d 2000 -n 1024 -p 0.1 -c 0.5 -b"
@@ -161,8 +175,8 @@ inputs() {
   esac
 }
 
-# (variant queue policy [input]) combinations run for every input, or only for inputs whose
-# label starts with the optional fourth field
+# (variant queue policy [inputs]) combinations run for every input, or only for inputs whose
+# label starts with one of the optional fourth field's comma-separated prefixes
 combos() {
   case $1 in
     e1) echo "xpmem H random"; echo "xpmem H lp50"; echo "xpmem H lp90"
@@ -186,6 +200,13 @@ combos() {
          echo "xpmem L laws50ep256-nf-r50"; echo "xpmem L laws90ep256-nf-r50"; echo "xpmem L laws50ep256-any-r50"
          echo "xpmem L laws50ep256-nfb-r50"; echo "xpmem L laws90ep256-nfb-r50"
          echo "xpmem L laws50ep16-nf-r50 bpc-fine"; echo "xpmem L laws50ep1-nf-r50 bpc-fine" ;;
+    e3r) steal=uts-T3,bpc-fine
+         echo "xpmem H laws50ep256"; echo "xpmem H laws90ep256"
+         echo "xpmem L laws50ep256-r100"; echo "xpmem L laws90ep256-r100"
+         for v in laws90ep256-nf laws50ep256-any laws50ep256-nf; do
+           echo "xpmem L $v-r50"; echo "xpmem L $v-r25 $steal"; echo "xpmem L $v-r75 $steal"; done
+         echo "xpmem L laws90ep256-nf-r50-nofresh"; echo "xpmem L laws50ep256-nf-r50-nofresh"
+         echo "xpmem L laws90ep256-nf-r50-norf-nors $steal" ;;
     *)  for v in $variants; do for q in $queues; do echo "$v $q random"; done; done ;;
   esac
 }
@@ -208,6 +229,7 @@ walltime() {
     e3f)   echo "01:00:00" ;;
     e3s)   echo "01:00:00" ;;
     e3n)   echo "01:30:00" ;;
+    e3r)   echo "04:00:00" ;;
   esac
 }
 
@@ -264,6 +286,8 @@ for n in $nodes; do
     echo "      norf)    envs=\"\$envs GTC_LAWS_REFILL=0\" ;;"
     echo "      nors)    envs=\"\$envs GTC_LAWS_RESPLIT=0\" ;;"
     echo "      fs)      envs=\"\$envs GTC_LAWS_FAR_SYNC=1\" ;;"
+    echo "      nofresh) envs=\"\$envs GTC_LAWS_NEAR_FRESH=0\" ;;"
+    echo "      fresh)   envs=\"\$envs GTC_LAWS_NEAR_FRESH=1\" ;;"
     echo "      *)       echo \"unknown policy option \$o in \$pol\" >&2; return 1 ;;"
     echo "    esac"
     echo "  done"
@@ -295,7 +319,11 @@ for n in $nodes; do
     for rep in $(seq -w 1 $reps); do
       while IFS='|' read -r label bin args; do
         while read -r v q pol only; do
-          if [[ -n $only && $label != "$only"* ]]; then continue; fi
+          if [[ -n $only ]]; then
+            m=0; IFS=, read -ra pre <<< "$only"
+            for x in "${pre[@]}"; do if [[ $label == "$x"* ]]; then m=1; fi; done
+            (( m )) || continue
+          fi
           # UTS selects the queue with "-Q B|H|L"; the others take "-B|-H|-L"
           if [[ $bin == */uts-scioto ]]; then qflag="-Q $q"; else qflag="-$q"; fi
           echo "run $label $v $pol $q $rep $bin $args $qflag"

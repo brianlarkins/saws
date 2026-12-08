@@ -75,9 +75,10 @@ char *gtc_queue_name_laws() {
 }
 
 
-/** progress: release (an event), damped reclaim, and every laws_poll calls while a door may hold
- *  public work, the maintenance check (bits, refill, re-split).  The per-task cost beyond SAWS
- *  is a flag test and an increment. */
+/** progress: release (an event), damped reclaim, the near-bit refresh while my near bit is set, and
+ *  every laws_poll calls while a door may hold public work, the maintenance check (bits, refill,
+ *  re-split).  The per-task cost beyond SAWS is a flag test and an increment, plus one load of my
+ *  near word while my near bit is set. */
 void gtc_progress_laws(gtc_t gtc) {
   GTC_ENTRY();
   tc_t *tc = gtc_lookup(gtc);
@@ -89,6 +90,9 @@ void gtc_progress_laws(gtc_t gtc) {
 
   if ((rb->progresscc++ % rb->reclaimfreq) == 0)
     laws_shrb_reclaim_space(rb);
+
+  if (rb->fresh && tc->bit_set_near)
+    laws_shrb_near_refresh(rb);
 
   if (rb->maint && (rb->far_live | rb->near_live | tc->bit_set | tc->bit_set_near)
       && ((++rb->lawscc & tc->laws_poll_mask) == 0))
@@ -342,7 +346,7 @@ void gtc_print_gstats_laws(gtc_t gtc) {
             " | refill %lu tasks %lu skip space %lu epoch %lu | resplit %lu tasks %lu | collapse %lu"
             " | reacq near %lu tasks %lu far %lu tasks %lu | maint %lu waited %lu"
             " | near ok %lu tasks %lu fail %lu peekmiss %lu avg %.3f us | farmate ok %lu tasks %lu fail %lu"
-            " | farrem ok %lu tasks %lu fail %lu | hwm %lu of %d | fallback ok %lu tasks %lu\n",
+            " | farrem ok %lu tasks %lu fail %lu | hwm %lu of %d | fallback ok %lu tasks %lu | fresh %d clears %lu\n",
         rb->rho_pm / 1000.0, doors, rb->refill, rb->resplit, rb->near_on ? "on" : "off",
         ls[LCRelease], ls[LCRelFar], ls[LCRelNear],
         ls[LCRefill], ls[LCRefillTasks], ls[LCRefillSpace], ls[LCRefillEpoch],
@@ -352,7 +356,7 @@ void gtc_print_gstats_laws(gtc_t gtc) {
         ls[LCNearOk], ls[LCNearTasks], ls[LCNearFail], ls[LCNearPeekMiss], near_us,
         ls[LCFarMateOk], ls[LCFarMateTasks], ls[LCFarMateFail],
         ls[LCFarRemOk], ls[LCFarRemTasks], ls[LCFarRemFail],
-        lm[LCHwm], rb->max_size, ls[LCFallbackOk], ls[LCFallbackTasks]);
+        lm[LCHwm], rb->max_size, ls[LCFallbackOk], ls[LCFallbackTasks], rb->fresh, ls[LCNearFresh]);
   }
 
   eprintf("&&&  %6.2f %6.2f ", tsum[T_POP]/n, tsum[T_REACQ]/n);

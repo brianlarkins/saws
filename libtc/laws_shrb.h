@@ -50,6 +50,7 @@ enum laws_ct_e {
   LCNearOk, LCNearFail, LCNearTasks, LCNearPeekMiss, LCNearTsc,   // near claims (initiator side)
   LCFarMateOk, LCFarMateFail, LCFarMateTasks,   // far-door claims on node-mates
   LCFarRemOk, LCFarRemFail, LCFarRemTasks,      // far-door claims on other nodes
+  LCNearFresh,                                  // near bits cleared by the per-progress refresh
   LCFallbackOk, LCFallbackTasks,                // far-door claims that followed a near miss on the same target
                                                 // in one claim (door policies any, near-fallback)
   LCHwm,                                        // ring high-water mark (slots in use), max over PEs
@@ -79,6 +80,7 @@ struct laws_shrb_s {
   int               refill;      // GTC_LAWS_REFILL
   int               resplit;     // GTC_LAWS_RESPLIT
   int               maint;       // run the maintenance check (laws policy or near door)
+  int               fresh;       // near-bit refresh at every progress call (laws policy and a near door)
   int               use_bits;    // keep the door bits (laws policy)
   int               far_live;    // far block published non-empty and not yet seen exhausted
   int               near_live;   // same for the near block
@@ -120,6 +122,7 @@ void        laws_shrb_release(laws_shrb_t *rb);
 void        laws_shrb_reacquire(laws_shrb_t *rb);
 int         laws_shrb_reclaim_space(laws_shrb_t *rb);
 void        laws_shrb_maintain(laws_shrb_t *rb);   // the maintenance check (refill, re-split, bits)
+void        laws_shrb_near_refresh(laws_shrb_t *rb); // near-bit refresh: clear B_near if the near door is drained
 void        laws_shrb_refill(laws_shrb_t *rb);     // exported for tests; normally called by maintain
 void        laws_shrb_resplit(laws_shrb_t *rb);    // exported for tests; normally called by maintain
 void        laws_shrb_dry(laws_shrb_t *rb);        // owner starts a search: count and clear stale bits

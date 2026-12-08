@@ -275,6 +275,7 @@ laws_shrb_t *laws_shrb_create(int elem_size, int req_size, tc_t *tc) {
   rb->near_on     = rb->rho_pm < 1000 && _c->loc.ptr_ok && _c->loc.node_size > 1;
   rb->use_bits    = cfg->target_selection == TARGET_LAWS;
   rb->maint       = rb->use_bits || rb->near_on;
+  rb->fresh       = rb->use_bits && rb->near_on && cfg->laws_near_fresh;
 
   laws_shrb_reset(rb);
   shmem_barrier_all();
@@ -762,6 +763,19 @@ void laws_shrb_maintain(laws_shrb_t *rb) {
       laws_shrb_refill(rb);
   } else if (!far_ok && rb->resplit && near_left >= 2) {
     laws_shrb_resplit(rb);
+  }
+}
+
+
+/* Near-bit refresh (doc Def. near-bit refresh; PI, 2026-12-08): called at every progress call while my
+ * near bit is set.  One load of my own near word, a CPU-domain word whose owner load is exact; its line
+ * misses only after a node-mate's claim.  If nothing is left to claim, clear the bit now instead of at
+ * the next maintenance check, so node-mates stop picking a drained near door (e3n: with k = 256 or 16,
+ * 96% of near attempts on BPC fine found an empty door).  Refill and re-split stay on the check. */
+void laws_shrb_near_refresh(laws_shrb_t *rb) {
+  if (!laws_shrb_near_stealable(rb)) {
+    set_near(rb, 0);
+    rb->ct[LCNearFresh]++;
   }
 }
 

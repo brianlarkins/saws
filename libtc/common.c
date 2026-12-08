@@ -292,10 +292,10 @@ void gtc_print_config(gtc_t gtc) {
       idx += snprintf(msg+idx, size-idx, ", Steal method: %s", steal_methods[tc->ldbal_cfg.steal_method]);
 
     if (tc->qtype == GtcQueueLAWS)
-      idx += snprintf(msg+idx, size-idx, ", rho %.3f, doors %s, refill %d, re-split %d",
+      idx += snprintf(msg+idx, size-idx, ", rho %.3f, doors %s, refill %d, re-split %d, near fresh %d",
                       tc->ldbal_cfg.laws_rho_pm / 1000.0,
                       gtc_laws_doors_name(tc->ldbal_cfg.laws_doors),
-                      tc->ldbal_cfg.laws_refill, tc->ldbal_cfg.laws_resplit);
+                      tc->ldbal_cfg.laws_refill, tc->ldbal_cfg.laws_resplit, tc->ldbal_cfg.laws_near_fresh);
 
     if (tc->ldbal_cfg.target_selection == TARGET_LOCAL_PROB)
       idx += snprintf(msg+idx, size-idx, " (%d%% node-mates)", tc->ldbal_cfg.local_search_factor);

@@ -87,6 +87,10 @@ for d in near-only any near-fallback; do
   run "tasktree -L laws50e" "$laws50e GTC_LAWS_DOORS=$d GTC_LAWS_RHO=0.5" $bin/tests/test-tasktree -L
   run "test-laws -L"        "GTC_LAWS_DOORS=$d GTC_LAWS_RHO=0.5" $bin/tests/test-laws -L
 done
+# near-bit refresh off (the behavior before 2026-12-08; the library default is on)
+run "tasktree -L nofresh" "$laws50e GTC_LAWS_NEAR_FRESH=0 GTC_LAWS_RHO=0.5" $bin/tests/test-tasktree -L
+run "stress nofresh"      "$laws50e GTC_LAWS_NEAR_FRESH=0 GTC_LAWS_RHO=0.5 GTC_LAWS_POLL=256" $stress_c
+run "stress fresh k256"   "$laws50e GTC_LAWS_RHO=0.5 GTC_LAWS_POLL=256" $stress_c
 # SAWS unchanged
 run "tasktree -H laws50e" "$laws50e" $bin/tests/test-tasktree -H
 run "test-laws (SAWS)"    "" $bin/tests/test-laws
