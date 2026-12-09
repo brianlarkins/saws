@@ -66,7 +66,7 @@
 #   -rNN               GTC_LAWS_RHO=NN/100 (r100 = SAWS's split)
 #   -norf | -nors      GTC_LAWS_REFILL=0 | GTC_LAWS_RESPLIT=0
 #   -fs                GTC_LAWS_FAR_SYNC=1 (experiment: shmem_quiet after each far publish)
-#   -nofresh | -fresh  GTC_LAWS_NEAR_FRESH=0 | 1 (near-bit refresh; the library default is 1 since 2026-12-08)
+#   -nofresh | -fresh  GTC_LAWS_NEAR_FRESH=0 | 1 (near-bit refresh; the library default was 1 for e3r only and is 0 again)
 #   e.g. laws50e-nf-r50, random-r100, laws90e-any-r50-norf-nors
 #
 # Every run gets a per-step time limit (srun --time, minutes; E0_STEP_MIN,

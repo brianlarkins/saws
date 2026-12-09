@@ -182,8 +182,9 @@ typedef struct {
   int laws_doors;                /* two-door queue, TARGET_LAWS: door policy (laws_doors_e) */
   int laws_refill;               /* two-door queue: near refill on/off */
   int laws_resplit;              /* two-door queue: re-split on/off */
-  int laws_near_fresh;           /* two-door queue, TARGET_LAWS: near-bit refresh on/off (PI, 2026-12-08): the owner
-                                    clears its B_near bit at the first progress call after its near door drains */
+  int laws_near_fresh;           /* two-door queue, TARGET_LAWS: near-bit refresh on/off (adopted by the PI 2026-12-08, off
+                                    by default again after e3r): the owner clears its B_near bit at the first progress
+                                    call after its near door drains */
 } gtc_ldbal_cfg_t;
 
 /* door policies of the two-door queue (design doc Def. door policies) */

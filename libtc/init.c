@@ -280,7 +280,7 @@ void gtc_ldbal_cfg_init(gtc_ldbal_cfg_t *cfg) {
   cfg->laws_doors          = LAWS_DOORS_NEAR_FIRST;
   cfg->laws_refill         = 1;
   cfg->laws_resplit        = 1;
-  cfg->laws_near_fresh     = 1;
+  cfg->laws_near_fresh     = 0;   // off again after e3r (2026-12-08): +3.4% on T1WL, no gain on BPC fine
 }
 
 
@@ -305,8 +305,8 @@ void gtc_ldbal_cfg_init(gtc_ldbal_cfg_t *cfg) {
  *                     may use (near-fallback: near-first, and a near miss tries the same target's far door)
  *   GTC_LAWS_REFILL   0|1: near refill
  *   GTC_LAWS_RESPLIT  0|1: re-split
- *   GTC_LAWS_NEAR_FRESH 0|1: near-bit refresh at every progress call (default 1; 0 = clear only at events and
- *                     the maintenance check, the behavior before 2026-12-08)
+ *   GTC_LAWS_NEAR_FRESH 0|1: near-bit refresh at every progress call (default 0: clear only at events and the
+ *                     maintenance check; it was 1 for suite e3r only, which showed a per-task cost and no gain)
  * Unknown or out-of-range values abort, so a typo cannot silently run the default.
  */
 void gtc_ldbal_cfg_env(gtc_ldbal_cfg_t *cfg) {

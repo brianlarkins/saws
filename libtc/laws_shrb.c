@@ -771,7 +771,10 @@ void laws_shrb_maintain(laws_shrb_t *rb) {
  * near bit is set.  One load of my own near word, a CPU-domain word whose owner load is exact; its line
  * misses only after a node-mate's claim.  If nothing is left to claim, clear the bit now instead of at
  * the next maintenance check, so node-mates stop picking a drained near door (e3n: with k = 256 or 16,
- * 96% of near attempts on BPC fine found an empty door).  Refill and re-split stay on the check. */
+ * 96% of near attempts on BPC fine found an empty door).  Refill and re-split stay on the check.
+ * Off by default since e3r (GTC_LAWS_NEAR_FRESH=0): it cost 3.4% on T1WL and 4-5% on T3WL, all in active
+ * time (about 9 ns per progress call on T1WL, where node-mates almost never claim, so likely sv_unclaimed's
+ * two recurrence loops rather than the load), and gained nothing on BPC fine. */
 void laws_shrb_near_refresh(laws_shrb_t *rb) {
   if (!laws_shrb_near_stealable(rb)) {
     set_near(rb, 0);
