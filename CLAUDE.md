@@ -84,7 +84,7 @@ Thrust B there is the GPU counterpart of LAWS).
   node-mates via `shmem_ptr`), each on its own cache lines. Ring `tail ≤ fsplit ≤ split`. Owner ops: release (far share
   max(1,⌈ρr⌉)), near reacquire (CPU only), collapse + SAWS far reacquire, refill, re-split, maintenance check (every
   `GTC_LAWS_POLL` progress calls while a door is live). Ring is 2× the request when ρ < 1. ρ = 1 never touches the near door.
-  `GTC_LAWS_CHECK=1` verifies invariants at every owner op (tests only). **Near-bit refresh** (since commit `0ead7e4`, default on):
+  `GTC_LAWS_CHECK=1` verifies invariants at every owner op (tests only). **Near-bit refresh** (commit `0ead7e4`; default off again after e3r):
   `gtc_progress_laws` calls `laws_shrb_near_refresh` while the owner's near bit is set, clearing it as soon as the near door is drained. Door-aware selection: `gtc_laws_select_doors` in
   `laws.c`; bitmaps word [0] = B_far (= SAWS's bit, the word other nodes read), word [1] = B_near.
 - Apps: `examples/uts` (`-Q B|H|L`), `examples/bpc` (`-B|-H|-L`), `examples/madness`
@@ -445,6 +445,11 @@ peeks per PE 4174 → 2333); stale near bits delay near-first initiators from re
   `<v>-r50-nofresh` for laws90ep256-nf and laws50ep256-nf on all five inputs; T1WL shows the per-task cost.
 - Lotus (account brian): `~/laws/src` and `~/laws/build-xpmem` are now commit `0ead7e4` (clean rev `0ead7e4d63`; the E2p state there is
   gone). `build-xpmem-e3c` = near-fallback without the refresh (e3n). Validation of the refresh: job 29185 (1 node): **162/162 pass**.
+- **Undone after e3r (2026-12-08, PI's session, under the rule above): quick undo.** `libtc/init.c` default `laws_near_fresh = 0`; comments in
+  `tc.h`, `init.c`, `laws_shrb.c`, `gen.sh`; `validate.sh` now runs the refresh explicitly on (`GTC_LAWS_NEAR_FRESH=1`) besides the default-off
+  runs. Code commit `5058137`. Lotus `~/laws/build-xpmem` (commit `0ead7e4`) still defaults to on: until it is rebuilt from `5058137` or
+  later, new suites on it must pass `-nofresh`. Why: refresh +3.4% T1WL, +4–5% T3WL (all active time, ~9 ns/task, even with ~60 near claims
+  per PE, so likely `sv_unclaimed`'s two recurrence loops on every call, not the load), no gain on BPC fine (laws50-nf identical on/off).
 
 **e3n complete** (account brian; jobs 29183/29184, 16/32 nodes, 3 reps, 138 runs, all exit 0 and pass checks; design doc §7.8, table 24;
 raw `/home/brian/laws/results/e3n/`). Spreads ≤ 0.4% T3WL, ≤ 2.9% T3XXL, ≤ 1.7% BPC fine at 768, 11% at 1536.
@@ -454,16 +459,33 @@ raw `/home/brian/laws/results/e3n/`). Spreads ≤ 0.4% T3WL, ≤ 2.9% T3XXL, ≤
   laws90 nf +20.2/+11.8% → nfb +7.0/+0.1%; laws50 nf +1.0/+6.6% → nfb +1.7/−0.2%; laws50 any −1.6/−4.6%. nfb does not serve both types.
 - Stale-bit test (laws50 nf): k = 256/16/1 → +1.0/+1.6/**−4.5%** (768), +6.6/+4.3/**−5.2%** (1536); reps don't overlap at 768. → near-bit refresh.
 
-**e3r = ρ sweep running** (account brian; jobs **29186** (16 nodes) and **29187** (32 nodes), submitted 2026-12-08 ~15:10, about 2.5 h each,
-run one after the other; build `~/laws/build-xpmem` = `0ead7e4`, refresh on unless `-nofresh`; raw `/home/brian/laws/results/e3r/`).
+**e3r = ρ sweep complete** (account brian; jobs **29186** (16 nodes) and **29187** (32 nodes), 2.5 h each; build `~/laws/build-xpmem` =
+`0ead7e4`, refresh on unless `-nofresh`; raw `/home/brian/laws/results/e3r/`; 396 runs, all exit 0 and pass checks; design doc v0.12 §7.8,
+tables 25–27, fig. 14).
 198 runs per node count: steal-bound inputs × {H laws50ep256, H laws90ep256, L laws50/90ep256-r100, L {laws90ep256-nf, laws50ep256-any,
 laws50ep256-nf} × r25/r50/r75, L laws90/laws50ep256-nf-r50-nofresh, L laws90ep256-nf-r50-norf-nors}; controls (T1WL, BPC d500) × the
 baselines, r100, each variant at r50, and the two -nofresh runs.
-**Next (whoever picks this up):** check `ssh lotus 'sacct -u brian -j 29186,29187 -X -o JobName,State,Elapsed'`; parse
-(`rsync -a lotus:/home/brian/laws/results/e3r/ <dir>/ && python3 runs/e0/parse.py <dir> --csv <csv>`); write the ρ sweep up in §7.8
-(ρ curve per variant and input against SAWS and ρ = 1; refresh on vs `-nofresh`, especially T1WL for its per-task cost; the refill/re-split
-ablation); **decide whether to keep the near-bit refresh** (undo steps above if it makes things much worse); then pick the E3 configuration(s)
-for E5 and revise E5's configuration list (E4 is deferred, so "LAWS adaptive" is out) and ask the PI.
+Results (vs the faster SAWS policy in the same allocation, 768/1536 PEs; refresh on unless noted):
+- **Refresh:** on vs `-nofresh` at ρ = 0.5: T1WL +3.4/+3.5%, T3WL +4.1..+5.2%, all active time; T3XXL idle −1.6..−6.3 pts but active +4..+10%,
+  net −0.8..+2.2%; BPC fine laws50-nf 0.0/0.0%, laws90-nf −5.2/+3.9% (noise); d500 ≤ 1.1%. → off (see the refresh section above).
+- **Lower ρ is better.** BPC fine ρ = 0.25: laws50ep256-any −6.0/−10.5% (reps don't overlap), laws50ep256-nf −3.5/−9.4%, laws90ep256-nf +5.5/+0.2%
+  (never wins on BPC). T3XXL: laws90ep256-nf ρ = 0.5 −3.1/−10.1%, laws50ep256-nf ρ = 0.25 −2.2/−9.8%, any ρ = 0.25 +0.3/−3.5%. T3WL: ρ moves ≤ 1.1 pts,
+  under the refresh's +4% offset; without the refresh laws90ep256-nf ρ = 0.5 is −1.2/−3.0% (T3XXL −4.9/−9.4%). BPC fine at lower ρ: more and larger
+  near claims, 34% fewer empty near peeks, fewer far claims, idle −4.4 pts, active unchanged.
+- **e3n's k = 1 gain was not the near bit:** the refresh cut empty near peeks 19–26% with no speedup. At k = 1 the check refilled 37× and re-split
+  26× per PE (768) vs ~0.1 at k = 256, and also clears far bits; at k = 256 the check runs only 3–6×/PE per BPC fine run. Not isolated which.
+- **Refill + re-split off** (laws90ep256-nf-r50-norf-nors): T3XXL +5.3/+12.8%, idle +8.4/+12.5 pts, ≈ ρ = 1 (node-mates take ~2,500 far-door NIC
+  claims/PE vs 150–360) → they carry the near door's gain; keep on. T3WL faster only because drained doors dodge the refresh's cost.
+- Controls: T1WL without refresh = ρ = 1 (−0.5..−0.6% vs SAWS); BPC d500 laws50 variants +0.2..+1.1%, laws90ep256-nf +0.6..+3.6% (idle).
+  ρ = 1 vs SAWS: −0.3..−1.5% on UTS (E3.0 again).
+
+**Next: question 9 of the design doc, open for the PI (2026-12-08).** (a) E5 configs — proposed laws90ep256-nf ρ = 0.5 (UTS-like) + laws50ep256-any
+ρ = 0.25 (BPC-like), or laws50ep256-nf ρ = 0.25 for both; (b) a confirmation suite first (16/32 nodes, 3 reps, refresh off; the three variants at
+ρ 0.1 (`-r10`) and 0.25, laws90ep256-nf at 0.5, SAWS ×2, L ρ = 1; controls at the same points except 0.1; BPC fine laws50ep256-nf/-any ρ = 0.25 at
+k = 1); not in gen.sh yet; (c) revised E5 list (design doc §6); (d) k = 256 stays; a time-paced maintenance check only if k = 1 adds to low ρ.
+Before (b): sync `<saws>` to `~/laws/src` and rebuild `~/laws/build-xpmem` from `5058137` or later (check `squeue` that no job uses it), then
+validate (`runs/e3/validate.sh`). State at the end of the PI's session (2026-12-08, late): everything committed and pushed; design doc v0.12;
+question 9 unanswered; no LAWS suites running (job 29227 `pmixrepro`, 8 nodes, account brian, was running and is not one).
 
 ## Conventions
 - Add experimental results to the design doc
