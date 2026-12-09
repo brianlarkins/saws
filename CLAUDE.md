@@ -447,8 +447,8 @@ peeks per PE 4174 → 2333); stale near bits delay near-first initiators from re
   gone). `build-xpmem-e3c` = near-fallback without the refresh (e3n). Validation of the refresh: job 29185 (1 node): **162/162 pass**.
 - **Undone after e3r (2026-12-08, PI's session, under the rule above): quick undo.** `libtc/init.c` default `laws_near_fresh = 0`; comments in
   `tc.h`, `init.c`, `laws_shrb.c`, `gen.sh`; `validate.sh` now runs the refresh explicitly on (`GTC_LAWS_NEAR_FRESH=1`) besides the default-off
-  runs. Code commit `5058137`. Lotus `~/laws/build-xpmem` (commit `0ead7e4`) still defaults to on: until it is rebuilt from `5058137` or
-  later, new suites on it must pass `-nofresh`. Why: refresh +3.4% T1WL, +4–5% T3WL (all active time, ~9 ns/task, even with ~60 near claims
+  runs. Code commit `5058137`. Lotus (account brian) `~/laws/src` and `~/laws/build-xpmem` are now rev `31f7f8fdb2` (clean; refresh off by
+  default), validated by job 29228 (1 node, 2026-12-08): **163/163 pass**, refresh on and off. Runs on it need no `-nofresh`. Why: refresh +3.4% T1WL, +4–5% T3WL (all active time, ~9 ns/task, even with ~60 near claims
   per PE, so likely `sv_unclaimed`'s two recurrence loops on every call, not the load), no gain on BPC fine (laws50-nf identical on/off).
 
 **e3n complete** (account brian; jobs 29183/29184, 16/32 nodes, 3 reps, 138 runs, all exit 0 and pass checks; design doc §7.8, table 24;
@@ -483,9 +483,9 @@ Results (vs the faster SAWS policy in the same allocation, 768/1536 PEs; refresh
 ρ = 0.25 (BPC-like), or laws50ep256-nf ρ = 0.25 for both; (b) a confirmation suite first (16/32 nodes, 3 reps, refresh off; the three variants at
 ρ 0.1 (`-r10`) and 0.25, laws90ep256-nf at 0.5, SAWS ×2, L ρ = 1; controls at the same points except 0.1; BPC fine laws50ep256-nf/-any ρ = 0.25 at
 k = 1); not in gen.sh yet; (c) revised E5 list (design doc §6); (d) k = 256 stays; a time-paced maintenance check only if k = 1 adds to low ρ.
-Before (b): sync `<saws>` to `~/laws/src` and rebuild `~/laws/build-xpmem` from `5058137` or later (check `squeue` that no job uses it), then
-validate (`runs/e3/validate.sh`). State at the end of the PI's session (2026-12-08, late): everything committed and pushed; design doc v0.12;
-question 9 unanswered; no LAWS suites running (job 29227 `pmixrepro`, 8 nodes, account brian, was running and is not one).
+Lotus is ready for (b): `~/laws/build-xpmem` = rev `31f7f8fdb2`, validated (job 29228). State at the end of the PI's session (2026-12-08,
+late): everything committed and pushed; design doc v0.12; question 9 unanswered; no LAWS suites running (job 29227 `pmixrepro` is the PI's
+unrelated MPI debugging).
 
 ## Conventions
 - Add experimental results to the design doc
