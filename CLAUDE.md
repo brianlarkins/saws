@@ -18,7 +18,8 @@ Since draft v0.7 the design doc has numbered definitions, each followed by its m
 term, symbol, and policy name used here (occupancy, ρ, peeks, lp<p>, laws<p>, the pk and e suffixes, …),
 and a notation table after its contents. Use those names, and add a definition there for any new policy variant.
 Since draft v0.13 (2026-12-10) the design doc runs background, hypotheses (H0–H5 with where each stands, §6), experiments
-(§8–12), mechanisms and policies (§13–14), and open questions (§15), then an appendix A of negative results; its `CLAUDE.md` has
+(§8–12), mechanisms and policies (§13–14), and open questions (§15), then an appendix: A, resolved questions (v0.14 on), and B,
+negative results; its `CLAUDE.md` has
 the full map.
 
 Related: `<docs>/saws` (ICPP'21 paper), `saws-gpu` (GPU SAWS, PI's `~/research/saws-gpu`;
@@ -200,7 +201,8 @@ These bind every session (see "Decisions" above). The measurements behind them a
 k = 1); not in gen.sh yet; (c) revised E5 list (design doc §8); (d) k = 256 stays; a time-paced maintenance check only if k = 1 adds to low ρ.
 Lotus is ready for (b): `~/laws/build-xpmem` = rev `31f7f8fdb2`, validated (job 29228). State at the end of the PI's session (2026-12-08,
 late): everything committed and pushed; design doc v0.12; question 9 unanswered; no LAWS suites running (job 29227 `pmixrepro` is the PI's
-unrelated MPI debugging). 2026-12-10 (the PI's session): design doc v0.13, a reorganization with no new results.
+unrelated MPI debugging). 2026-12-10 (the PI's session): design doc v0.13, a reorganization with no new results;
+v0.14 moved the answered questions to appendix A.
 
 Small follow-ups: the bitmap over SDC as an ablation, and a calibrated busy-wait for sub-ms BPC tasks.
 
@@ -208,7 +210,8 @@ Small follow-ups: the bitmap over SDC as an ablation, and a calibrated busy-wait
 - Add experimental results to the design doc
   (`<docs>/laws-design/laws-directions.tex`) as they become meaningful, with
   job IDs, inputs, and limits. Rebuild the PDF and check the renders. Results go in their experiment's section of the
-  doc's Part III; a tested idea that did not pan out goes in its appendix A, with a short pointer in the main line (PI, 2026-12-10).
+  doc's Part III; a tested idea that did not pan out goes in its appendix B, with a short pointer in the main line, and an answered
+  question moves from §15 to appendix A with its number (PI, 2026-12-10).
 - When an experiment closes, move its entry from this file to `notes/experiments.md`, dated and saying whose it is, and keep
   here only the current state, in-flight work, and standing decisions.
 - Commits and pushes (PI, 2026-12-09), always after `git pull --rebase`:

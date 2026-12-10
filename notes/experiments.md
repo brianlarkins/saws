@@ -7,7 +7,7 @@ so it no longer loads into every session; the text below is as it stood then.
 - Entries are not rewritten when later work supersedes them: later entries correct earlier ones. Where this file and
   `CLAUDE.md` disagree, `CLAUDE.md` holds the current state, defaults, and standing decisions.
 - The written-up results are §§9–12 of the design doc (`<docs>/laws-design/laws-directions.tex`), and tested ideas that did not
-  pan out are in its appendix A (draft v0.13 on, 2026-12-10). The §, table, and figure numbers quoted in the entries below are
+  pan out are in its appendix B (appendix A in v0.13; A holds resolved questions from v0.14, 2026-12-10). The §, table, and figure numbers quoted in the entries below are
   from v0.12 or earlier, when the results were all §7 and the M2 design was §4.3 (now §13.3). Raw results live on lotus in
   `$E0_ROOT/results/<suite>/` of the account that ran them (everything here is the PI's: `/home/brian/laws/results/<suite>/`).
 - Adding to it: when an experiment closes, move its entry here from `CLAUDE.md`, dated and saying whose it is.
