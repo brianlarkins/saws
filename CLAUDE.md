@@ -17,6 +17,9 @@ or decision is what it is. This file keeps only what is current: code, how to ru
 Since draft v0.7 the design doc has numbered definitions, each followed by its motivation, for every
 term, symbol, and policy name used here (occupancy, ρ, peeks, lp<p>, laws<p>, the pk and e suffixes, …),
 and a notation table after its contents. Use those names, and add a definition there for any new policy variant.
+Since draft v0.13 (2026-12-10) the design doc runs background, hypotheses (H0–H5 with where each stands, §6), experiments
+(§8–12), mechanisms and policies (§13–14), and open questions (§15), then an appendix A of negative results; its `CLAUDE.md` has
+the full map.
 
 Related: `<docs>/saws` (ICPP'21 paper), `saws-gpu` (GPU SAWS, PI's `~/research/saws-gpu`;
 Thrust B there is the GPU counterpart of LAWS).
@@ -83,7 +86,7 @@ Thrust B there is the GPU counterpart of LAWS).
   build; cross-checked against `SHMEM_TEAM_SHARED`), `_c->loc` (node id, node_pes, node_of[],
   ptr_ok, node team when placement is block), `gtc_is_near(pe)`, random near/far peers, and
   `gtc_near_ptr_table(symaddr)`. `GTC_DEBUG_LOCALITY=1` prints per-rank start-up stages.
-- `laws_shrb.{c,h}` + `collection-laws.c` (E3, M2) — the **two-door queue** `GtcQueueLAWS` (design doc §4.3, notes §4.3.7).
+- `laws_shrb.{c,h}` + `collection-laws.c` (E3, M2) — the **two-door queue** `GtcQueueLAWS` (design doc §13.3, notes §13.3.7).
   Far door = SAWS's `steal_val`/completion arrays (SHMEM domain); near door = `near_sv` + `ncompleted[2]` (CPU domain,
   node-mates via `shmem_ptr`), each on its own cache lines. Ring `tail ≤ fsplit ≤ split`. Owner ops: release (far share
   max(1,⌈ρr⌉)), near reacquire (CPU only), collapse + SAWS far reacquire, refill, re-split, maintenance check (every
@@ -182,7 +185,7 @@ These bind every session (see "Decisions" above). The measurements behind them a
   initiator and target (Conventions).
 - **2026-11-20:** E3 baselines are both laws50e and laws90e (different strategies for different problem types is an
   acceptable story). **E4 is deferred:** no E4 work until the PI revisits it. M2 is one queue with two adjacent doors (far door
-  older, near door newer); revisit two rings only if thrashing under re-splits is suspected. The M2 design (design doc §4.3) is
+  older, near door newer); revisit two rings only if thrashing under re-splits is suspected. The M2 design (design doc §13.3) is
   approved as written: refill and re-split in v1 and on by default, far share max(1,⌈ρr⌉), the E3.4 matrix, a new queue type
   with its own flag.
 - **2026-12-08 (question 8):** go with the recommendations: screen near-fallback first (e3n), then the ρ sweep (e3r); k = 256
@@ -194,17 +197,18 @@ These bind every session (see "Decisions" above). The measurements behind them a
 **Next: question 9 of the design doc, open for the PI (2026-12-08).** (a) E5 configs — proposed laws90ep256-nf ρ = 0.5 (UTS-like) + laws50ep256-any
 ρ = 0.25 (BPC-like), or laws50ep256-nf ρ = 0.25 for both; (b) a confirmation suite first (16/32 nodes, 3 reps, refresh off; the three variants at
 ρ 0.1 (`-r10`) and 0.25, laws90ep256-nf at 0.5, SAWS ×2, L ρ = 1; controls at the same points except 0.1; BPC fine laws50ep256-nf/-any ρ = 0.25 at
-k = 1); not in gen.sh yet; (c) revised E5 list (design doc §6); (d) k = 256 stays; a time-paced maintenance check only if k = 1 adds to low ρ.
+k = 1); not in gen.sh yet; (c) revised E5 list (design doc §8); (d) k = 256 stays; a time-paced maintenance check only if k = 1 adds to low ρ.
 Lotus is ready for (b): `~/laws/build-xpmem` = rev `31f7f8fdb2`, validated (job 29228). State at the end of the PI's session (2026-12-08,
 late): everything committed and pushed; design doc v0.12; question 9 unanswered; no LAWS suites running (job 29227 `pmixrepro` is the PI's
-unrelated MPI debugging).
+unrelated MPI debugging). 2026-12-10 (the PI's session): design doc v0.13, a reorganization with no new results.
 
 Small follow-ups: the bitmap over SDC as an ablation, and a calibrated busy-wait for sub-ms BPC tasks.
 
 ## Conventions
 - Add experimental results to the design doc
   (`<docs>/laws-design/laws-directions.tex`) as they become meaningful, with
-  job IDs, inputs, and limits. Rebuild the PDF and check the renders.
+  job IDs, inputs, and limits. Rebuild the PDF and check the renders. Results go in their experiment's section of the
+  doc's Part III; a tested idea that did not pan out goes in its appendix A, with a short pointer in the main line (PI, 2026-12-10).
 - When an experiment closes, move its entry from this file to `notes/experiments.md`, dated and saying whose it is, and keep
   here only the current state, in-flight work, and standing decisions.
 - Commits and pushes (PI, 2026-12-09), always after `git pull --rebase`:
