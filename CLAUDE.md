@@ -390,7 +390,7 @@ Results go to `lotus:~/laws/results/e2p/`.
   e3f and e3s). Sources: `~/laws/src-e3`, `~/laws/src-e3b`. Don't rebuild a build dir while a job uses it. The code was committed on
   `laws` after these builds, so they report `4a0f06665c-dirty`: `build-xpmem-e3b` matches the commit "Two-door queue (LAWS M2, E3)";
   `build-xpmem-e3` predates the far-sync switch (default off) and the stress/bench test changes, with the queue otherwise identical.
-  The main `~/laws/src` and `~/laws/build-xpmem` still hold the E2p state; rebuild them from the commit before new suites use them.
+  The main `~/laws/src` and `~/laws/build-xpmem` held the E2p state then; they have since been rebuilt (now rev `31f7f8fdb2`, below).
 
 **e3f complete** (job 28568, 1 node, 3 reps, 42 runs, all exit 0; design doc §7.8, table 21): `-fs` (shmem_quiet after each far
 publish) is +0.0..+0.4% everywhere (T3XXL reps don't overlap). The publish lag costs apps nothing; far publish stays non-blocking,
@@ -407,18 +407,19 @@ tables 22–23, fig. 13). Reference set × {laws50ep256, laws90ep256} on SAWS an
   (T3XXL −1.4..−6.3%): node-mates take 373–5,082 NIC far-door claims/PE.
 - **BPC fine:** laws90 + L always loses (+5.2..+18.5%). laws50: any −0.9/−9.9%, no +4.7/−6.0%, nf +2.0/+16.7%. All idle time. Best L
   (laws50-any) vs best SAWS: −0.9% (768), +4.2% (1536, laws90 SAWS 1.455 s). No refills/re-splits on BPC, near claims cheap → not churn,
-  not claim cost. Likely cause (not isolated): producer behind far door + stale B_near bits (e3f 1 node nf-r50: 191K near peek misses
-  per PE = 96% of near attempts vs 392 on T3XXL; maintenance check ran 141×/PE in 25 s). BPC baseline noisy: SAWS laws50ep256 @1536 was
+  not claim cost. Likely cause (not isolated): producer behind far door. Stale B_near bits were the other candidate (e3f 1 node nf-r50:
+  191K near peek misses per PE = 96% of near attempts vs 392 on T3XXL; maintenance check ran 141×/PE in 25 s); e3r showed they don't
+  account for it. BPC baseline noisy: SAWS laws50ep256 @1536 was
   1.685 s here vs 1.513 in e2p; laws50-any reps differ 7%.
 - **No churn:** UTS 0.12–0.26 refills, 0.010–0.045 re-splits, 0.05–0.10 collapses per release; no space skips; ring hwm ≤ 25%; waited
   ≤ 1.2% of releases. Realized far share 0.42–0.51 (laws50), 0.31–0.42 (laws90). Owner overhead ≤ +2.0% active time. Two rings not needed.
 - Raw: `lotus:~/laws/results/{e3f,e3s}/`. Parse: `rsync -a lotus:laws/results/e3s/ <dir>/ && python3 runs/e0/parse.py <dir> --csv <csv>`.
 
-**Paused for the PI (2026-11-20), design doc question 8:** (a) ρ-sweep variants — proposed laws90ep256-nf (UTS) and laws50ep256-any
+**Design doc question 8 (raised 2026-11-20; answered by the PI 2026-12-08, below):** (a) ρ-sweep variants — proposed laws90ep256-nf (UTS) and laws50ep256-any
 (BPC), each with L ρ=1 and SAWS in the same allocation, plus controls and one refill/re-split ablation (E3.4 step 2); (b) try first a
 near-first variant that tries the same target's far door after a near miss (could serve both); (c) keep k=256; (d) far publish stays
-non-blocking. No ρ-sweep suite exists in `gen.sh` yet. Before new suites: rebuild `~/laws/src` + `~/laws/build-xpmem` from the
-committed `laws` branch (they still hold E2p state), or keep using `build-xpmem-e3b` (= the E3 commit).
+non-blocking. Both follow-ups from then are done: the ρ sweep is suite e3r, and `~/laws/src` + `~/laws/build-xpmem` were rebuilt
+from `laws` (below).
 Small follow-ups: the bitmap over SDC as an ablation, and a calibrated busy-wait for sub-ms BPC tasks.
 
 **PI decisions on question 8 (2026-12-08): go with the recommendations.** (b) first: a new door policy **near-fallback** (`nfb`,
@@ -434,17 +435,20 @@ failure), `parse.py`.
   {H laws50ep256, H laws90ep256, L r50 × {laws50/90ep256-nf, laws50ep256-any, laws50/90ep256-nfb}}; BPC fine also L laws50ep16-nf-r50
   and laws50ep1-nf-r50 (stale-bit dose response: if k = 1 recovers nf's BPC loss, stale B_near bits are the cause).
 
-**Near-bit refresh (PI, 2026-12-08) — a reversible change; undo it if it makes things much worse.** Code commit `0ead7e4`: at every
+**Near-bit refresh (PI, 2026-12-08): off since e3r** (library default `GTC_LAWS_NEAR_FRESH=0`, code commit `5058137`; switch and
+code kept). It was adopted as a reversible change, to be undone if it made things much worse. Code commit `0ead7e4`: at every
 progress call while its near bit is set, the owner loads its own `near_sv` and clears B_near if nothing is left to claim (counter
 `fresh ... clears` at the end of the `laws2` line; parse.py `fresh`, `fresh_clears`). Refill and re-split stay on the k-call check.
 Why: e3n at 16 nodes, BPC fine, laws50ep256-nf ρ=0.5: k=256 +1.0% vs SAWS, k=16 +1.6%, **k=1 −4.5%** (idle 18.3 → 13.6%, empty-near-door
-peeks per PE 4174 → 2333); stale near bits delay near-first initiators from reaching the producer's far door. Design doc Def. near-bit refresh.
-- Switch: `GTC_LAWS_NEAR_FRESH` (default 1); gen.sh policy option `-nofresh` (or `-fresh`). Every two-door run through e3n had it off.
-- **How to undo:** quick — set `cfg->laws_near_fresh = 0` in `libtc/init.c` (keeps the switch); full — revert the `libtc/` changes of
+peeks per PE 4174 → 2333); the account then was that stale near bits delay near-first initiators from reaching the producer's far door
+(e3r showed it was wrong; see below). Design doc Def. near-bit refresh.
+- Switch: `GTC_LAWS_NEAR_FRESH` (default 0 since `5058137`; it was 1 from `0ead7e4` through e3r); gen.sh policy option `-nofresh` (or `-fresh`).
+  Every two-door run through e3n had it off.
+- **How to undo** (the quick undo was used; see below): quick — set `cfg->laws_near_fresh = 0` in `libtc/init.c` (keeps the switch); full — revert the `libtc/` changes of
   `0ead7e4` (that commit also adds the e3r suite and `-nofresh` to gen.sh, which should stay). Decide from e3r: compare `<v>-r50` with
   `<v>-r50-nofresh` for laws90ep256-nf and laws50ep256-nf on all five inputs; T1WL shows the per-task cost.
-- Lotus (account brian): `~/laws/src` and `~/laws/build-xpmem` are now commit `0ead7e4` (clean rev `0ead7e4d63`; the E2p state there is
-  gone). `build-xpmem-e3c` = near-fallback without the refresh (e3n). Validation of the refresh: job 29185 (1 node): **162/162 pass**.
+- Lotus (account brian): for e3r, `~/laws/src` and `~/laws/build-xpmem` were commit `0ead7e4` (clean rev `0ead7e4d63`; the E2p state there
+  is gone); they are now rev `31f7f8fdb2` (below). `build-xpmem-e3c` = near-fallback without the refresh (e3n). Validation of the refresh: job 29185 (1 node): **162/162 pass**.
 - **Undone after e3r (2026-12-08, PI's session, under the rule above): quick undo.** `libtc/init.c` default `laws_near_fresh = 0`; comments in
   `tc.h`, `init.c`, `laws_shrb.c`, `gen.sh`; `validate.sh` now runs the refresh explicitly on (`GTC_LAWS_NEAR_FRESH=1`) besides the default-off
   runs. Code commit `5058137`. Lotus (account brian) `~/laws/src` and `~/laws/build-xpmem` are now rev `31f7f8fdb2` (clean; refresh off by
@@ -491,7 +495,8 @@ unrelated MPI debugging).
 - Add experimental results to the design doc
   (`<docs>/laws-design/laws-directions.tex`) as they become meaningful, with
   job IDs, inputs, and limits. Rebuild the PDF and check the renders.
-- Don't commit or push unless asked. Commits and PRs carry **no Claude attribution** (no
+- Don't commit unless asked. Push a small commit to `laws` without asking (PI, 2026-12-09), after `git pull --rebase`; ask
+  before pushing anything larger. Commits and PRs carry **no Claude attribution** (no
   co-author or session trailers). This is set in `.claude/settings.json` here (tracked, so it applies to every
   session) and in the PI's global settings.
   Don't touch `locality_alt` or lotus `~/saws`.
